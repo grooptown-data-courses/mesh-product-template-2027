@@ -84,3 +84,5 @@ RTE éCO2mix API → `ingest/fetch.py` (one file per day, raw) → `stg_energy` 
 `@alice-m` and `@bob-k`. Who did what: [CONTRIBUTIONS.md](CONTRIBUTIONS.md) (lines proposed by `make logs`, checked
 and signed by both; by all three in a trio). AI use: [AI_LOG.md](AI_LOG.md).
 -->
+
+Test line of the CI check.
