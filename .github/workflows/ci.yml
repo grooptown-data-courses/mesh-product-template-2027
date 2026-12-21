@@ -1,0 +1,43 @@
+# CI of this data product: lint, dbt build on DuckDB, contract validation by the mesh registry's own validator; on a pull
+# request, the CONTRIBUTIONS.md and AI_LOG.md lines it will give (job summary; a warning when `AI used:` is missing).
+# Runs on every PR and on main. Set the repository variable MESH_REGISTRY_REPO (Settings > Secrets and variables >
+# Actions > Variables) to your mesh registry, e.g. <org>/mesh-registry-a. No secret is needed: the registry is public.
+# The platform pair turns this into ONE reusable workflow kept in its repository (`on: workflow_call`) that every
+# product calls with `uses: <org>/<platform repo>/.github/workflows/product-ci.yml@main` (BRIEF §3.2): their work.
+name: product-ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  product:
+    runs-on: ubuntu-latest
+    env:
+      DBT_PROFILES_DIR: ${{ github.workspace }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.MESH_REGISTRY_REPO }}
+          path: .mesh-registry
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - name: Lint (ruff + dbt parse)
+        run: |
+          python -m ruff check dags tools tests
+          dbt parse --target duckdb
+      - name: dbt build on DuckDB (seeds, models, tests, enforced model contract)
+        run: dbt build --target duckdb
+      - name: Contract (mesh registry CI on this contract + built table vs contract + sql quality rules)
+        run: python tools/check_contract.py --registry .mesh-registry --duckdb product.duckdb
+      - name: Mock output port from the contract (M1 contract first)
+        run: |
+          python tools/mock_from_contract.py contracts/observations_daily.odcs.yaml --out mock/
+          python tools/mock_from_contract.py contracts/observations_daily.odcs.yaml --out mock/ --check
+      - name: Log lines of this pull request (CONTRIBUTIONS.md, AI_LOG.md) in the job summary
+        if: github.event_name == 'pull_request'
+        run: python tools/propose_logs.py --event "$GITHUB_EVENT_PATH" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,36 @@
+# How dbt connects. This file holds NO secret, so it is committed (CI and the DAG use it: DBT_PROFILES_DIR=.).
+# Never add a key, a password or a token here: on your laptop, BigQuery uses your own Google account (no key file, BRIEF §4.4).
+mesh_product:
+  target: duckdb                 # local development and CI: a single file, no account, no network
+  outputs:
+    duckdb:
+      type: duckdb
+      path: "{{ env_var('DBT_DUCKDB_PATH', 'product.duckdb') }}"
+      schema: main
+      threads: 4
+
+    # BigQuery output port: NOT set up by this template. Publishing to BigQuery is the PLATFORM PAIR's work
+    # (BRIEF §3.2: BigQuery output-port profile with maximum_bytes_billed). When they have done it, the target looks like
+    # this and is used with:  dbt build --target bigquery   (after: gcloud auth application-default login)
+    # The type names of the models already exist on both engines: see "Type names" in README.md.
+    # bigquery:
+    #   type: bigquery
+    #   method: oauth                          # Application Default Credentials = your Google account. Never a key file.
+    #   project: "<teacher project id>"        # given by Thibaut (BRIEF §4.4)
+    #   dataset: grp_a_yourdomain_out          # your pair's output dataset (product.yaml)
+    #   location: EU
+    #   threads: 4
+    #   maximum_bytes_billed: 1000000000       # 1 GB per query: a query above it fails instead of eating the shared quota
+
+    # Same output port, published by the shared Airflow on your mesh's VM (bonus, BRIEF §4.5): the service account of your
+    # mesh instead of a person. The key file is on the VM only; this file holds its PATH, read from a variable, never the key.
+    # Used with:  dbt build --target bigquery_vm
+    # bigquery_vm:
+    #   type: bigquery
+    #   method: service-account
+    #   keyfile: "{{ env_var('MESH_BQ_KEYFILE') }}"   # /run/secrets/mesh-bq.json in the Airflow containers
+    #   project: "<teacher project id>"
+    #   dataset: grp_a_yourdomain_out
+    #   location: EU
+    #   threads: 4
+    #   maximum_bytes_billed: 1000000000       # 1 GB per query, here too: the whole mesh shares the daily quota of this account

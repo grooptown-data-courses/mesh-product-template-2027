@@ -1,0 +1,117 @@
+# Data contract of the output port (ODCS v3.2.0). Domain-neutral placeholder: replace every <...> and the example
+# columns by yours. The same kind of file FILLED IN, every field commented: products/_template/energy_hourly.example.yaml in
+# your mesh registry. Also: bike-station-hourly.odcs.yaml and ODCS-CHEATSHEET.md in the kit's templates/ folder.
+# Checked by tools/check_contract.py: (1) the registry CI of your mesh (ODCS schema, GP-1/3/4/5/6/7/9), (2) the columns
+# and types of the built table, (3) every `sql` quality rule run on the built DuckDB table (query = 0 / below a bound).
+# The queries name the table without a dataset so that they run on DuckDB; qualifying them for BigQuery is part of the
+# platform pair's publishing step.
+apiVersion: v3.2.0
+kind: DataContract
+id: 00000000-0000-4000-8000-000000000001   # replace by a fresh UUID: python -c "import uuid; print(uuid.uuid4())"
+name: observations_daily
+version: 0.1.0                             # 0.x until M1; then MAJOR.MINOR.PATCH (GP-4, BRIEF §4.2)
+status: draft
+domain: <your domain>                      # e.g. energy
+dataProduct: <your data product>           # e.g. regional_electricity (may be = name)
+tenant: telecom-mesh-2027
+description:
+  purpose: >
+    <What question does this output port answer, for which consumer pairs?> Template placeholder: daily summary
+    (count, average, min, max) of the observations of each entity.
+  limitations: >
+    <What it does not say: gaps in the source, late data, coverage.> Days are UTC days.
+  usage: >
+    Join on entity_id and day. <How a consumer should (and should not) use it.>
+servers:
+  - server: local
+    type: duckdb
+    database: product.duckdb
+    schema: main
+  # - server: prod                            # added by the platform pair's BigQuery publishing (not by this template)
+  #   type: bigquery
+  #   project: "<teacher project id>"
+  #   dataset: grp_a_yourdomain_out
+schema:
+  - name: observations_daily
+    physicalName: observations_daily
+    physicalType: table
+    description: One row per entity and UTC day.
+    customProperties:
+      - property: size_mb                  # GP-9: expected size of this table in BigQuery, in MB: at most 100;
+        value: 1                           # above 10, partition it by date (partitioned: true on `day`)
+    properties:
+      - name: entity_id
+        logicalType: string
+        physicalType: STRING
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: <Identifier of the thing you observe. If other pairs join on it, tag it shared-key (GP-3).>
+        examples: [e001, e002, e003]
+        # tags: [shared-key]                  # GP-3: then name its source, e.g.
+        # authoritativeDefinitions:
+        #   - type: referenceData
+        #     url: registry:a_governance/<reference product>   # a product of your governance pair, or an https URL
+      - name: day
+        logicalType: date
+        physicalType: DATE
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+        description: UTC day of the observations (global policy GP-2)
+      - name: n_observations
+        logicalType: integer
+        physicalType: INT64
+        required: true
+        description: Number of observations of the entity that day
+        quality:
+          - description: every row summarises at least one observation
+            type: sql
+            query: SELECT COUNT(*) FROM observations_daily WHERE n_observations < 1
+            mustBe: 0
+      - name: avg_value
+        logicalType: number
+        physicalType: FLOAT64
+      - name: min_value
+        logicalType: number
+        physicalType: FLOAT64
+      - name: max_value
+        logicalType: number
+        physicalType: FLOAT64
+    quality:
+      - description: one row per entity and day (primary key)
+        dimension: uniqueness
+        type: sql
+        query: SELECT COUNT(*) - COUNT(DISTINCT entity_id || '|' || CAST(day AS STRING)) FROM observations_daily
+        mustBe: 0
+      - description: min <= avg <= max on every row
+        dimension: consistency
+        type: sql
+        query: SELECT COUNT(*) FROM observations_daily WHERE NOT (min_value <= avg_value AND avg_value <= max_value)
+        mustBe: 0
+slaProperties:
+  - property: latency
+    value: 1
+    unit: d
+  - property: frequency
+    value: 1
+    unit: d
+team:
+  name: a_yourdomain                       # = your pair id = the folder of this contract in the mesh registry
+  members:
+    - username: <github login 1>           # e.g. student-a (login only, no e-mail)
+      role: product owner
+    - username: <github login 2>
+      role: data engineer
+support:
+  - channel: mesh-registry issues, label a_yourdomain
+    tool: ticket
+    url: "<URL of your mesh registry>/issues"
+customProperties:
+  - property: source
+    value: "<exact source of your data, e.g. the URL of the file, API endpoint or dataset page>"
+  - property: licence
+    value: <licence of your source, e.g. ODbL 1.0 / Licence Ouverte 2.0 / CC BY 4.0>
+  - property: classification
+    value: public
+contractCreatedTs: "2027-01-25T10:00:00Z"

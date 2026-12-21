@@ -1,0 +1,23 @@
+# Declaration of THIS data product (1 repository = 1 data product, BRIEF §3.2).
+# Read by dags/product_dag.py today, and by your mesh's DAG factory once the platform pair has built it.
+# Replace `observations_daily` and `a_yourdomain` by yours. Ids: lowercase, digits, underscore (they become BigQuery
+# dataset / table names).
+#
+# COMPLETE EXAMPLE (invented pair a_energy; every field is required):
+#
+# product: energy_hourly               # one product = one repository; same name in models/output/ and in the contract
+# owner: a_energy                      # pair id of mesh.yaml
+# schedule: "0 6 * * *"                # every day at 06:00 UTC; or a preset: "@daily", "@hourly", "@weekly"
+# start_date: "2027-01-25"             # first day to process, YYYY-MM-DD, in quotes
+# output_port:
+#   model: energy_hourly               # file models/output/energy_hourly.sql
+#   contract: contracts/energy_hourly.odcs.yaml
+#   dataset: grp_a_energy_out          # grp_<pair id>_out
+product: observations_daily          # = the output-port model in models/output/ and the contract name
+owner: a_yourdomain                  # your pair id: <mesh letter>_<slug> (a_..., b_..., c_...) = team.name of the contract
+schedule: "@daily"                   # cron or preset; one run per day, idempotent by date (re-running a day gives the same rows)
+start_date: "2027-01-25"
+output_port:
+  model: observations_daily          # dbt model published as the output port
+  contract: contracts/observations_daily.odcs.yaml
+  dataset: grp_a_yourdomain_out      # BigQuery dataset of your pair (BRIEF §4.4); used only when the platform publishes to BigQuery

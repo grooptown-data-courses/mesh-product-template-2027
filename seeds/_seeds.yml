@@ -1,0 +1,10 @@
+version: 2
+seeds:
+  - name: observations_sample
+    description: >
+      Stand-in for your landing data so that the template builds with no network. In your product, your ingestion
+      (dlt, BRIEF §4.4) loads the real source and staging reads it with source(); delete this seed then.
+    config:
+      column_types:
+        entity_id: string          # names that exist on DuckDB and BigQuery; dbt infers `value` (decimal, 64-bit)
+        observed_at: timestamp

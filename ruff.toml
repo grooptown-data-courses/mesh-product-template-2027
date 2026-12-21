@@ -1,0 +1,6 @@
+# Lint settings of the product (make lint / CI). Pinned here so the result does not depend on a global ruff config.
+line-length = 130
+[lint]
+select = ["E", "F", "W"]     # pycodestyle errors and warnings + pyflakes: real mistakes, not style debates
+[lint.per-file-ignores]
+"tools/mock_from_contract.py" = ["E401"]   # byte-identical copy of the kit's templates/mock_from_contract.py (the source)

@@ -1,0 +1,8 @@
+# Data-product template (Telecom Data Mesh project 2027). Python 3.10-3.14. Same dbt pins as the dbt lab (25/01).
+dbt-core==1.12.7
+dbt-duckdb==1.11.1
+duckdb==1.5.5
+pyyaml>=6
+jsonschema>=4.20          # the mesh registry's validator (tools/check_contract.py runs it)
+ruff>=0.6                 # lint (make lint)
+# dbt-bigquery==1.12.4    # only once the platform pair has set up the BigQuery output port (profiles.yml)

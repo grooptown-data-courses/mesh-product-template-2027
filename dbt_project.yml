@@ -1,0 +1,21 @@
+# Minimal data-product template (Telecom Data Mesh project 2027). Rename `mesh_product` only if you also rename it in
+# profiles.yml. Layers: seeds (stand-in for your landing data) -> staging (clean 1:1) -> output (the output port).
+name: mesh_product
+version: "0.1.0"
+config-version: 2
+profile: mesh_product
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+test-paths: ["tests_dbt"]
+clean-targets: ["target", "dbt_packages", "logs"]
+
+models:
+  mesh_product:
+    staging:
+      +materialized: view        # internal: consumers never read it (BRIEF §4.3)
+    output:
+      +materialized: table       # the output port: the ONLY thing other pairs read, through its contract
+
+vars:
+  run_date: null                 # set by the DAG: --vars '{run_date: 2027-01-25}' builds the data known on that day

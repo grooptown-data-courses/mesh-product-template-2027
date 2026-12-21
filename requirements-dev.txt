@@ -1,0 +1,5 @@
+# Only to test the DAG import (tests/test_dag.py) outside Airflow's own containers. Big install (~1 min with uv).
+# Airflow must be installed with its constraint file (match your Python version, here 3.12):
+#   pip install "apache-airflow==3.4.0" pytest --constraint https://raw.githubusercontent.com/apache/airflow/constraints-3.4.0/constraints-3.12.txt
+apache-airflow==3.4.0
+pytest>=8

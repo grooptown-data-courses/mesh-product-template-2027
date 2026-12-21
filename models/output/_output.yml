@@ -1,0 +1,31 @@
+version: 2
+models:
+  - name: observations_daily
+    description: One row per entity and day (UTC). Output port, see contracts/observations_daily.odcs.yaml.
+    config:
+      contract:
+        enforced: true            # dbt refuses to build if the columns or types drift from the list below
+    # Type names must exist on DuckDB (laptop, CI) AND on BigQuery (output port): string, bigint, date, timestamp do.
+    # A decimal number has no common name: copy the avg_value line (float64 / double; never float = 32-bit on DuckDB).
+    columns:
+      - name: entity_id
+        data_type: string
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: day
+        data_type: date
+        constraints: [{type: not_null}]
+        data_tests: [not_null]
+      - name: n_observations
+        data_type: bigint
+        data_tests: [not_null]
+      - name: avg_value
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: min_value
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+      - name: max_value
+        data_type: "{{ 'float64' if target.type == 'bigquery' else 'double' }}"
+    data_tests:
+      - unique:
+          arguments:
+            column_name: "entity_id || '|' || cast(day as string)"
