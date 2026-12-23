@@ -129,6 +129,39 @@ class ProposeLogs(unittest.TestCase):
         self.assertIn("Dashboard of the use case", out)
         self.assertIn("| alice-m | Claude | contract (PR #3) | TO CHECK | TO CHECK |", out)
 
+    def test_template_initial_commit_gives_no_line(self):
+        """A repository made with 'Use this template': GitHub's root commit 'Initial commit' (author = whoever clicked
+        the button) is the template, not a student's work: no line. Other root commits still count (setUp)."""
+        r = self.tmp / "b-air"
+        r.mkdir()
+        run(r, "git", "init", "-q", "-b", "main")
+        shutil.copy(HERE / "CONTRIBUTIONS.md", r / "CONTRIBUTIONS.md")
+        shutil.copy(HERE / "AI_LOG.md", r / "AI_LOG.md")
+        teacher = ("Thibaut T", "999+teacher-t@users.noreply.github.com")
+        commit(r, teacher, "Initial commit", {"CONTRIBUTIONS.md": (r / "CONTRIBUTIONS.md").read_text(),
+                                              "AI_LOG.md": (r / "AI_LOG.md").read_text()}, "2027-01-22T10:00:00")
+        commit(r, ALICE, "Staging of the air source (#2)", {"s.sql": "x\n"}, "2027-01-26T10:00:00")
+        out = logs(r, "--write").stdout
+        self.assertIn("skipped the template's 'Initial commit'", out)
+        self.assertIn("Written: 1 line(s) in CONTRIBUTIONS.md", out)
+        c = (r / "CONTRIBUTIONS.md").read_text()
+        c = c[c.index("## Log"):c.index("## Summary")].split("-->")[-1]
+        self.assertIn("| 25/01 | alice-m | Staging of the air source | PR #2 | — |", c)
+        self.assertNotIn("teacher-t", c)
+        self.assertNotIn("Initial commit", c)
+
+    def test_make_logs_without_venv(self):
+        """`make logs` before `make setup`: no .venv, so it falls back to python3 (the script needs the stdlib only)."""
+        if not shutil.which("make") or not shutil.which("python3"):
+            self.skipTest("make or python3 not installed")
+        shutil.copy(HERE / "Makefile", self.repo / "Makefile")
+        (self.repo / "tools").mkdir()
+        shutil.copy(SCRIPT, self.repo / "tools" / "propose_logs.py")
+        self.assertFalse((self.repo / ".venv").exists())
+        out = run(self.repo, "make", "logs").stdout
+        self.assertIn("python3 tools/propose_logs.py --write", out)
+        self.assertIn("Written: 5 line(s) in CONTRIBUTIONS.md", out)
+
     def test_pull_request_event_in_ci(self):
         ev = self.tmp / "event.json"
         ev.write_text(json.dumps({"pull_request": {"number": 9, "title": "Core product", "user": {"login": "alice-m"},

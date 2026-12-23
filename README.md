@@ -5,7 +5,10 @@ from it until their platform pair's template is ready (BRIEF §7 "Platform late"
 (`entity_id`, `day`, a numeric `value`) are placeholders, replace them with your domain. **Students see this folder**
 (nothing teacher-only in it).
 
-1 data product = 1 repository created from this one ("Use this template" on GitHub, or a copy).
+1 data product = 1 repository created from this one ("Use this template" on GitHub, or a copy), public, in the organisation
+`grooptown-data-courses`, named **`mesh-<x>-data-product-<product>`** (`<x>` = your mesh letter, `<product>` = the contract
+name in kebab case; example: contract `energy_hourly` of pair `a_energy` → `mesh-a-data-product-energy-hourly`; BRIEF §3.2
+"Repository names", set by Thibaut, not by a council).
 
 ## What is in it
 
@@ -64,7 +67,8 @@ make logs
 ```
 
    It adds the new lines to `CONTRIBUTIONS.md` (week of the merge, authors, link) and `AI_LOG.md`, and skips the lines
-   already there. `make logs GH=1` also reads the pull requests with the GitHub CLI (`gh`, logged in): PR titles, author
+   already there. It needs only Python 3.9+ and git, so it works before `make setup` too (it then runs `python3`). The
+   `Initial commit` that GitHub writes for 'Use this template' gives no line: it is the template, not your work. `make logs GH=1` also reads the pull requests with the GitHub CLI (`gh`, logged in): PR titles, author
    logins, descriptions. Without it, a merge commit gives the title, the authors of its commits and the `AI used:` lines
    of its commit messages. A git name that is not your login: one line `Alice Martin = alice-m` in `.github/logins.txt`.
 3. Read the diff: right person, right words, the link works. Add by hand, with its link, what is not in this
@@ -114,7 +118,21 @@ This repo is a minimal start, not the platform. Still yours to build:
   on purpose. Building in an audit schema, publishing only when the checks are green (write-audit-publish), and the
   Airflow asset that tells consumers a new version is out are yours to design, in the DAG factory.
 - The read rights between pairs are **not** your work: the mesh registry gives them after the merge of an access pull request.
-- **The shared CI**: turn `.github/workflows/ci.yml` into one **reusable workflow** (`workflow_call`) kept in your repository and called by every product repository; add `datacontract test` on a sample.
+- **The shared CI**: turn `.github/workflows/ci.yml` into one **reusable workflow** `.github/workflows/product-ci.yml`
+  (`on: workflow_call`) kept in **your platform repository `mesh-<x>-platform`** (for example `mesh-a-platform`), not in
+  the registry (the registry holds declarations only and keeps the CI the teacher gave it); add `datacontract test` on a
+  sample. Every product repository `mesh-<x>-data-product-<product>` then calls it in one job:
+
+  ```yaml
+  name: product-ci
+  on: [pull_request]
+  jobs:
+    product:
+      uses: grooptown-data-courses/mesh-a-platform/.github/workflows/product-ci.yml@main
+      secrets: inherit
+  ```
+
+  Your mesh's product template, the conventions page and the onboarding guide live in `mesh-<x>-platform` too.
 - **The DAG factory**: one DAG per product generated from `product.yaml` (or from the registry) on a local Airflow every pair can start; then delete `dags/product_dag.py`.
 - **The conventions page** (datasets, models, DAG ids, schedule declaration) and the **onboarding guide** (from zero to a contracted output port in under 30 minutes, measured at M1).
 - **Optional: your mesh's VM** (BRIEF §4.5: Ubuntu 26.04, 16 GB, 160 GB, school network or Telecom Paris VPN only,
@@ -134,12 +152,15 @@ This repo is a minimal start, not the platform. Still yours to build:
 - 2026-12-20: `make ci` on a fresh copy (Python 3.12.9, ruff 0.17.8): all checks passed, PASS=10, `CONTRACT OK`;
   `tests/test_propose_logs.py` 5 / 5 on a throw-away git repository (merge commit, squash commit with co-author, direct
   commit, saved `gh pr list` JSON, pull request event), on Python 3.12.9 and on the stock macOS Python 3.9.6.
-- Not verified: `make logs GH=1` against the real GitHub CLI and the CI job summary on GitHub (the JSON shape is the one
-  of `gh pr list --json number,title,body,author,mergedAt,url`, from its documentation, not from a live call).
-- Not verified: the GitHub Actions workflow on GitHub itself (its commands were run locally); on the real BigQuery, a build from a student account, a build with `run_date`, and the quality queries of the contract.
+- 2026-12-21: on the **real BigQuery** (teacher's account, a test dataset deleted after): `dbt build --target bigquery --vars '{run_date: …}'` PASS=10 for 2027-01-25 (3 rows) and twice for 2027-01-27 (9 rows both times: repeatable), and the 3 `sql` quality rules of the contract run on the BigQuery table: 0, 0, 0.
+- 2026-12-21: on GitHub, a repository made with 'Use this template': the CI is green (31 s, against the real mesh registry A), and after a merged pull request `make logs GH=1` writes the CONTRIBUTIONS.md and AI_LOG.md rows (it also listed the template's 'Initial commit': skipped since the change of 2026-12-21 below, not re-run on GitHub).
+- 2026-12-21: `tests/test_propose_logs.py` 7 / 7 (new: a root `Initial commit` gives no line, `make logs` without a `.venv` runs `python3`), on Python 3.13 and the stock macOS Python 3.9.6; `ruff check dags tools tests` (ruff 0.17.8): all checks passed.
+- Not verified: on the real BigQuery, a build from a student account.
 
 ## Changelog
 
+- 2026-12-21: `make logs` skips the root commit `Initial commit` of a repository made with 'Use this template' (its
+  author is whoever clicked the button) and runs with `python3` when there is no `.venv` yet; two tests added.
 - 2026-12-20: no separate report: `docs/README-TEMPLATE.md` (the product's README, filled example) and
   `docs/decisions/0000-template.md`; `CONTRIBUTIONS.md`, `AI_LOG.md`, the pull request template with its `AI used:` field
   and `tools/propose_logs.py` (`make logs`, CI job summary) so the logs are proposed from git; the route to 10; the

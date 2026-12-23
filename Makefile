@@ -4,6 +4,7 @@
 #   make mock     mock output port from the contract (M1 contract first)          make ci   lint + build + contract
 #   make logs     propose the new lines of CONTRIBUTIONS.md and AI_LOG.md from git (GH=1: also the pull requests, GitHub CLI)
 # MESH_REGISTRY = a clone of your mesh registry (default: ../mesh-registry). PY = the venv's python.
+# make logs needs only the standard library: it runs before `make setup` too (python3 when there is no .venv yet).
 PY ?= .venv/bin/python
 DBT ?= .venv/bin/dbt
 MESH_REGISTRY ?= ../mesh-registry
@@ -24,6 +25,6 @@ mock:
 	$(PY) tools/mock_from_contract.py contracts/observations_daily.odcs.yaml --out mock/ --check
 ci: lint build contract
 logs:
-	$(PY) tools/propose_logs.py --write $(if $(GH),--gh,)
+	$(if $(wildcard $(PY)),$(PY),python3) tools/propose_logs.py --write $(if $(GH),--gh,)
 clean:
 	rm -rf target logs dbt_packages product.duckdb mock

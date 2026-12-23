@@ -16,6 +16,8 @@ Where the facts come from (no network unless --gh):
 - git history of the current branch, first parent only: a GitHub merge commit `Merge pull request #N from ...` = one
   line for the pull request, credited to the authors of its commits; a squash commit `Title (#N)` = one line credited
   to its author and its `Co-authored-by:` trailers; any other commit pushed to `main` = one line with its sha;
+- the first commit of a repository made with GitHub's 'Use this template' (`Initial commit`, written by whoever clicked
+  the button: the template, not your work) gives no line; a first commit with any other message counts as usual;
 - `--gh` (or `--prs-json FILE`, the output of `gh pr list --state merged --json number,title,body,author,mergedAt,url`):
   the title, the author login and the description of each merged pull request;
 - the field `AI used: <tool> | <what for> | <what we kept> | <how we checked it>` in a pull request description or in a
@@ -41,6 +43,7 @@ SQUASH_RE = re.compile(r"^(.*\S)\s+\(#(\d+)\)$")
 COAUTHOR_RE = re.compile(r"^Co-authored-by:\s*(.+?)\s*<([^>]+)>\s*$", re.M | re.I)
 AI_RE = re.compile(r"^\s*(?:[-*]\s*)?\**AI[ _-]?used\**\s*:\s*(.*)$", re.M | re.I)
 NOREPLY_RE = re.compile(r"^(?:\d+\+)?([A-Za-z0-9-]+)@users\.noreply\.github\.com$", re.I)
+INITIAL_RE = re.compile(r"^initial commit\.?$", re.I)   # GitHub's message for 'Use this template' / a new repository
 NONE_WORDS = {"", "none", "no", "non", "aucun", "aucune", "nothing", "-", "—", "n/a", "na"}
 TODO = "TO CHECK"
 
@@ -139,10 +142,21 @@ def cell(s: str) -> str:
     return re.sub(r"\s+", " ", s.replace("|", "/")).strip()
 
 
-def items(repo: Path, branch: str, prs: dict[int, dict], aliases: dict[str, str], url: str) -> list[dict]:
-    """One item per piece of work on the first-parent history of `branch`, oldest first."""
+def is_template_start(c: dict) -> bool:
+    """The root commit GitHub writes for 'Use this template': the copy of the template, nobody's work."""
+    return not c["parents"] and INITIAL_RE.match(c["subject"]) is not None
+
+
+def items(repo: Path, branch: str, prs: dict[int, dict], aliases: dict[str, str], url: str,
+          skipped: list[str] | None = None) -> list[dict]:
+    """One item per piece of work on the first-parent history of `branch`, oldest first. The template's root
+    commit (`Initial commit`) gives no item; its short sha goes to `skipped`."""
     out = []
     for c in reversed(commits(repo, branch, first_parent=True)):
+        if is_template_start(c):
+            if skipped is not None:
+                skipped.append(c["sha"][:7])
+            continue
         m, s = MERGE_RE.match(c["subject"]), SQUASH_RE.match(c["subject"])
         if m and len(c["parents"]) == 2:
             n = int(m.group(1))
@@ -268,7 +282,9 @@ def main(argv=None) -> int:
         return event_mode(args.event)
 
     repo = Path(args.repo).resolve()
-    its = items(repo, args.branch, read_prs(args), load_aliases(repo, args.alias), args.repo_url or remote_url(repo))
+    skipped: list[str] = []
+    its = items(repo, args.branch, read_prs(args), load_aliases(repo, args.alias), args.repo_url or remote_url(repo),
+                skipped)
     contrib, ailog = repo / "CONTRIBUTIONS.md", repo / "AI_LOG.md"
     ctext = contrib.read_text(encoding="utf-8") if contrib.exists() else ""
     atext = ailog.read_text(encoding="utf-8") if ailog.exists() else ""
@@ -276,6 +292,8 @@ def main(argv=None) -> int:
     new_a = [ai_log_row(i) for i in its if i["ai"] and not already(atext, i["key"])]
     missing = [i["key"] for i in its if i["ai_missing"] and not already(atext, i["key"])]
 
+    if skipped:
+        print(f"skipped the template's 'Initial commit' ({', '.join(skipped)}): the copy of the template, not your work")
     print(f"CONTRIBUTIONS.md: {len(new_c)} new line(s)")
     print("\n".join(new_c) or "  (nothing new)")
     print(f"AI_LOG.md: {len(new_a)} new line(s)")
